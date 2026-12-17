@@ -19,3 +19,11 @@ def test_rules_engine_proposals_reach_review(conn):
     at.button[0].click().run()
     assert not at.exception
     assert len(at.expander) == 6
+
+
+@pytest.mark.parametrize("page", ["Overview", "Backtest", "Hypotheses", "Notes", "Data catalog", "Audit trail"])
+def test_lab_page_renders(page, lab_conn):
+    at = AppTest.from_file("../lab_app.py", default_timeout=120)
+    at.session_state["page"] = page
+    at.run()
+    assert not at.exception

@@ -126,6 +126,52 @@ DATASETS: dict[str, dict] = {
                     "amount_base": "Amount in USD", "recognised_on": "Date recognised",
                     "expected_settlement": "Date cash is expected"},
     },
+    # ---- research datasets (demo 2: signal lab) ----
+    "universe": {
+        "file": "market/universe.csv", "domain": "Research", "owner": "Quant Data",
+        "source_system": "Security master (research)", "grain": "one row per stock ever in the universe",
+        "keys": ["security_id"],
+        "description": "Every stock in the research universe, including ones that later delisted (no survivorship bias).",
+        "columns": {"security_id": "Research security id", "ticker": "Ticker", "name": "Company name",
+                    "sector": "Sector", "listed": "First month in the universe",
+                    "delisted": "Last month before delisting (blank if still listed)"},
+    },
+    "monthly_returns": {
+        "file": "market/monthly_returns.csv", "domain": "Research", "owner": "Quant Data",
+        "source_system": "Returns vendor (total return, delisting-adjusted)", "grain": "one row per stock per month",
+        "keys": ["security_id", "month_end"],
+        "description": "Monthly total returns, including the delisting month's loss, and market cap at the start of "
+                       "the month.",
+        "columns": {"security_id": "Stock", "month_end": "Month end", "total_return": "Total return over the month",
+                    "market_cap_start_usdm": "Market capitalisation at the start of the month, USD millions"},
+    },
+    "analyst_revisions": {
+        "file": "market/analyst_revisions.csv", "domain": "Research", "owner": "Quant Data",
+        "source_system": "Estimates vendor", "grain": "one row per stock per month", "keys": ["security_id", "month_end"],
+        "description": "Breadth of analyst earnings-estimate revisions, known at each month end.",
+        "columns": {"security_id": "Stock", "month_end": "Month end",
+                    "revision_breadth": "(Upward - downward revisions) / analysts, standardised"},
+    },
+    "fundamentals": {
+        "file": "market/fundamentals.csv", "domain": "Research", "owner": "Quant Data",
+        "source_system": "Fundamentals vendor (point-in-time)", "grain": "one row per stock per fiscal quarter",
+        "keys": ["security_id", "period_end"],
+        "description": "Quarterly fundamentals and alternative data. Each row is usable only from its report_date, "
+                       "not its period_end.",
+        "columns": {"security_id": "Stock", "period_end": "Fiscal quarter end",
+                    "report_date": "Date the figures became public; use from here, never earlier",
+                    "accruals": "(Net income - operating cash flow) / total assets, standardised",
+                    "call_tone": "Tone of the earnings call held on the report date, scored on the transcript",
+                    "employee_growth": "Year-on-year headcount growth, standardised",
+                    "patent_count_growth": "Growth in granted patents, standardised",
+                    "board_size": "Board size relative to sector peers, standardised",
+                    "web_traffic_growth": "Web traffic growth, standardised",
+                    "insider_buy_ratio": "Insider buys / (buys + sells), standardised",
+                    "capex_to_sales": "Capital expenditure / sales, standardised",
+                    "dividend_change": "Change in dividend per share, standardised",
+                    "inventory_turnover_change": "Change in inventory turnover, standardised",
+                    "total_assets_usdm": "Total assets, USD millions"},
+    },
 }
 
 METRICS: dict[str, dict] = {
@@ -154,6 +200,30 @@ METRICS: dict[str, dict] = {
                     "definition": "A break is material when its absolute break value is at or above "
                                   "fund_info.materiality_bps basis points of NAV.",
                     "formula": "abs(break_value) / nav * 10,000 >= materiality_bps", "sources": ["fund_info"]},
+    # ---- research metrics (demo 2) ----
+    "long_short_return": {"name": "Long-short return", "unit": "% a month", "owner": "Quant Research",
+                          "definition": "Equal-weighted return of the top quantile minus the bottom quantile of the "
+                                        "signal, held for the next month, net of trading costs.",
+                          "formula": "mean(fwd_return | top) - mean(fwd_return | bottom) - cost_bps * turnover",
+                          "sources": ["monthly_returns"]},
+    "t_stat": {"name": "t-statistic", "unit": "-", "owner": "Quant Research",
+               "definition": "Mean monthly long-short return divided by its standard error. It measures how unlikely "
+                             "the result is by chance for ONE test; it says nothing about how many ideas were tried.",
+               "formula": "mean / (std / sqrt(months))", "sources": ["monthly_returns"]},
+    "information_coefficient": {"name": "Information coefficient (IC)", "unit": "-", "owner": "Quant Research",
+                                "definition": "Rank correlation between the signal at a month end and the next "
+                                              "month's returns, averaged over months.",
+                                "formula": "mean_t spearman(signal_t, fwd_return_t)", "sources": ["monthly_returns"]},
+    "multiple_testing_hurdle": {"name": "Multiple-testing hurdle", "unit": "t-stat", "owner": "Quant Research",
+                                "definition": "The in-sample t-stat a result must clear given how many backtests have "
+                                              "been run in this study (Bonferroni, 5% two-sided). One test: 1.96; "
+                                              "ten tests: 2.81; twenty: 3.02.",
+                                "formula": "NormalDist().inv_cdf(1 - 0.025 / trials)", "sources": []},
+    "holdout": {"name": "Holdout test", "unit": "-", "owner": "Quant Research",
+                "definition": "Months 2023-01 to 2025-11 are kept back. A hypothesis is tested on them once, after it "
+                              "is registered with its expected sign, and passes when the holdout t-stat has that sign "
+                              "and is at least 1.65.",
+                "formula": "sign(t_holdout) == expected_sign and abs(t_holdout) >= 1.65", "sources": []},
 }
 
 

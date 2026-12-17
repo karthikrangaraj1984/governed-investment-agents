@@ -9,3 +9,12 @@ def conn(tmp_path, monkeypatch):
     c = cases.connect()
     yield c
     c.close()
+
+
+@pytest.fixture
+def lab_conn(tmp_path, monkeypatch):
+    from lab import protocol
+    monkeypatch.setattr(protocol.config, "DB_PATH", tmp_path / "lab.sqlite")
+    c = protocol.connect()
+    yield c
+    c.close()

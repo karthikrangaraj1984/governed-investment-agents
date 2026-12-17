@@ -1,0 +1,14 @@
+feature,truth,expected_sign,note
+revision_breadth,real,+,Planted: +0.24% a month per s.d.
+accruals,real,-,"Planted: -0.16% a month per s.d., from the report date"
+ret_1m,real,-,Planted one-month reversal: -0.18% a month per s.d.
+call_tone,trap,,No effect once used from its report date; looks strong with look-ahead
+employee_growth,noise,,No effect
+patent_count_growth,noise,,No effect
+board_size,noise,,No effect
+web_traffic_growth,noise,,No effect
+insider_buy_ratio,noise,,No effect
+capex_to_sales,noise,,No effect
+dividend_change,noise,,No effect
+inventory_turnover_change,noise,,No effect
+size,noise,,No effect

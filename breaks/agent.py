@@ -10,13 +10,13 @@ resolution or sign off NAV: a named person does that in the web app or CLI."""
 from __future__ import annotations
 
 import argparse
-import json
 import os
-import sqlite3
 import sys
 from datetime import date
 
-from . import config
+from govdata import agentkit
+from govdata.agentkit import make_client, tool  # noqa: F401  (make_client is used by the web app)
+
 from .cases import connect
 from .explain import CAUSES
 from .recon import fund
@@ -55,11 +55,7 @@ _BREAK = {"type": "string", "description": "Break id, e.g. POS-EQ001 or CASH-EUR
 _SEC = {"type": "string", "description": "Security id, e.g. EQ001"}
 
 
-def _one(name, description, props=None, required=None):
-    return {"name": name, "description": description, "eager_input_streaming": True,
-            "input_schema": {"type": "object", "properties": props or {}, "required": required or [],
-                             "additionalProperties": False}}
-
+_one = tool
 
 TOOL_SPECS = [
     _one("list_datasets", "The governed catalog: every dataset you may read (owner, source system, description) "
@@ -101,145 +97,27 @@ TOOL_SPECS = [
     _one("get_resolution", "One resolution with its decisions.", {"resolution_id": {"type": "string"}}, ["resolution_id"]),
     _one("signoff_status", "Whether today's NAV can be signed off, and which breaks block it."),
 ]
-TOOL_NAMES = {t["name"] for t in TOOL_SPECS}
-assert TOOL_NAMES <= set(REGISTRY), TOOL_NAMES - set(REGISTRY)
-_SPEC = {t["name"]: t["input_schema"] for t in TOOL_SPECS}
-_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool}
 
 
 def validate(name: str, args) -> str | None:
-    """Check tool input against its schema (inputs stream unvalidated). Returns an error message or None."""
-    schema = _SPEC.get(name)
-    if schema is None:
-        return f"Unknown tool {name}"
-    if not isinstance(args, dict):
-        return "Tool input must be a JSON object"
-    props = schema["properties"]
-    missing = [k for k in schema["required"] if k not in args]
-    extra = [k for k in args if k not in props]
-    if missing or extra:
-        return f"Missing {missing} / unexpected {extra}"
-    for k, v in args.items():
-        want = _TYPES.get(props[k].get("type"))
-        if v is not None and want and (not isinstance(v, want) or (want is not bool and isinstance(v, bool))):
-            return f"{k} must be {props[k]['type']}"
-        if "enum" in props[k] and v not in props[k]["enum"]:
-            return f"{k} must be one of {props[k]['enum']}"
-    return None
+    return agentkit.validate(TOOL_SPECS, name, args)
 
 
-class BreakTools:
-    """Runs tool functions on one workflow-database connection and returns JSON strings for the model."""
-
-    def __init__(self, conn: sqlite3.Connection):
-        self.conn = conn
-
-    def call(self, name: str, args: dict) -> str:
-        problem = validate(name, args)
-        if problem:
-            return json.dumps({"error": f"Invalid input: {problem}"})
-        fn, needs_conn = REGISTRY[name]
-        kwargs = dict(args or {})
-        if needs_conn:
-            kwargs["conn"] = self.conn
-        try:
-            return json.dumps(fn(**kwargs), default=str)
-        except (LookupError, ValueError, TypeError, PermissionError) as exc:
-            return json.dumps({"error": str(exc)})
-        except Exception as exc:  # report, don't crash: the model can explain the failure
-            return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
+def BreakTools(conn) -> agentkit.Tools:  # noqa: N802  (kept as a constructor-style name)
+    return agentkit.Tools(TOOL_SPECS, REGISTRY, conn)
 
 
-def _system() -> str:
-    f = fund()
-    return SYSTEM_PROMPT.format(causes=", ".join(CAUSES), today=date.today().isoformat(), as_of=f["as_of"])
+def system_prompt() -> str:
+    return SYSTEM_PROMPT.format(causes=", ".join(CAUSES), today=date.today().isoformat(), as_of=fund()["as_of"])
 
 
-def _request(model: str, messages: list) -> dict:
-    system = [{"type": "text", "text": _system(), "cache_control": {"type": "ephemeral"}}]
-    tools = [dict(t) for t in TOOL_SPECS]
-    tools[-1] = {**tools[-1], "cache_control": {"type": "ephemeral"}}
-    return dict(model=model, max_tokens=64000, system=system, tools=tools, messages=messages,
-                thinking={"type": "adaptive"}, output_config={"effort": EFFORT},
-                # If a safety classifier declines, the API retries on a fallback model instead of failing.
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+def stream_turn(client, tools: agentkit.Tools, messages: list, model: str = DEFAULT_MODEL, max_steps: int = 40):
+    """Answer the last user message, yielding text, tool and stopped events (see govdata.agentkit)."""
+    yield from agentkit.stream_turn(client, tools, messages, system_prompt(), model, EFFORT, max_steps)
 
 
-def stream_turn(client, tools: BreakTools, messages: list, model: str = DEFAULT_MODEL, max_steps: int = 40):
-    """Answer the last user message, yielding events as they happen:
-
-    {"type": "text", "text": ...}                 a piece of the answer, as Claude writes it
-    {"type": "tool", "name", "input", "result"}   a tool call and its parsed JSON result
-    {"type": "stopped", "text": ...}              gave up (too many steps, output cut off, or declined)
-
-    `messages` is updated in place, so the conversation continues on the next call."""
-    for _ in range(max_steps):
-        try:
-            with client.beta.messages.stream(**_request(model, messages)) as stream:
-                for text in stream.text_stream:
-                    yield {"type": "text", "text": text}
-                final = stream.get_final_message()
-        except ValueError as exc:  # a streamed tool input that is not valid JSON
-            yield {"type": "stopped", "text": f"The model produced an unreadable tool call ({exc}); please retry."}
-            return
-        messages.append({"role": "assistant", "content": final.content})
-        if final.stop_reason == "refusal":
-            yield {"type": "stopped", "text": "The model declined this request. Try rephrasing the question."}
-            return
-        if final.stop_reason == "max_tokens":
-            yield {"type": "stopped", "text": "The answer was cut off; ask a narrower question."}
-            return
-        if final.stop_reason != "tool_use":
-            return
-        results = []
-        for block in final.content:
-            if block.type != "tool_use":
-                continue
-            out = tools.call(block.name, block.input)
-            try:
-                parsed = json.loads(out)
-            except ValueError:
-                parsed = {"raw": out}
-            yield {"type": "tool", "name": block.name, "input": block.input, "result": parsed}
-            results.append({"type": "tool_result", "tool_use_id": block.id, "content": out,
-                            **({"is_error": True} if isinstance(parsed, dict) and "error" in parsed else {})})
-        messages.append({"role": "user", "content": results})
-    yield {"type": "stopped", "text": "Stopped after too many tool steps; try a narrower question."}
-
-
-def answer(client, tools: BreakTools, messages: list, model: str = DEFAULT_MODEL, verbose: bool = False) -> str:
-    parts = []
-    for ev in stream_turn(client, tools, messages, model):
-        if ev["type"] == "text":
-            parts.append(ev["text"])
-        elif ev["type"] == "tool" and verbose:
-            print(f"  → {ev['name']}({json.dumps(ev['input'])})", file=sys.stderr)
-        elif ev["type"] == "stopped":
-            parts.append(ev["text"])
-    return "".join(parts)
-
-
-def find_api_key() -> str | None:
-    """ANTHROPIC_API_KEY from the environment, else from a .env file in the current or project folder.
-    None means: let the SDK find credentials itself (for example a profile from `ant auth login`)."""
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip().strip('"').strip("'")
-    if key:
-        return key
-    for folder in (os.getcwd(), str(config.PROJECT_ROOT)):
-        env_file = os.path.join(folder, ".env")
-        if os.path.exists(env_file):
-            with open(env_file, encoding="utf-8-sig") as fh:
-                for line in fh:
-                    name, _, value = line.partition("=")
-                    if name.strip() == "ANTHROPIC_API_KEY" and value.strip():
-                        return value.strip().strip('"').strip("'")
-    return None
-
-
-def make_client():
-    import anthropic
-    key = find_api_key()
-    return anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
+def answer(client, tools: agentkit.Tools, messages: list, model: str = DEFAULT_MODEL, verbose: bool = False) -> str:
+    return agentkit.answer(stream_turn(client, tools, messages, model), verbose)
 
 
 def main(argv=None):
@@ -253,21 +131,8 @@ def main(argv=None):
     except ImportError:
         sys.exit("Install the Anthropic SDK first: pip install anthropic")
     tools = BreakTools(connect())
-    messages: list = []
-    if args.question:
-        messages.append({"role": "user", "content": args.question})
-        print(answer(client, tools, messages, args.model, args.verbose))
-        return 0
-    print("Break investigator. Synthetic data. Ctrl-C to quit.\n")
-    while True:
-        try:
-            q = input("you › ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return 0
-        if q:
-            messages.append({"role": "user", "content": q})
-            print("\nanalyst › " + answer(client, tools, messages, args.model, args.verbose) + "\n")
+    return agentkit.chat("Break investigator", lambda m, v: answer(client, tools, m, args.model, v),
+                         args.question, args.verbose)
 
 
 if __name__ == "__main__":

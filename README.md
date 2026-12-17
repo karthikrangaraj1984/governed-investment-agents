@@ -5,9 +5,9 @@ Claude agents for investment operations and research, built on one **governed da
 | Demo | Status | What it shows |
 |---|---|---|
 | **1. Fund operations break explainer** (`breaks/`) | Ready | Reconciles a fund's books against its prime broker's statement, explains each break with evidence, routes the ones that need a person, and gates NAV sign-off |
-| **2. Research assistant** | Next | Turns filings and earnings text into candidate signals with checked citations, on the same data layer |
+| **2. Signal lab** (`lab/`) | Ready | Tests whether features predict stock returns under a research protocol that guards against look-ahead bias, survivorship bias and data mining. Claude does the research and writes a note whose every figure is checked |
 
-> **All data is synthetic.** The fund (Northbeam Multi-Strategy Fund LP), its prime broker (Harbor Prime) and every security, price, trade and rate were invented for this demo. They refer to no real company or account.
+> **All data is synthetic.** The fund (Northbeam Multi-Strategy Fund LP), its prime broker (Harbor Prime), the 300 stocks in the lab and every security, price, trade and rate were invented for these demos. They refer to no real company or account. Synthetic data is deliberate: each one is built from a known model, so the evaluation can check the agent against the truth.
 
 ## Demo 1: Fund operations break explainer
 
@@ -79,13 +79,62 @@ python -m breaks.evaluate --agent    # the agent's latest proposals (run the age
 
 The rules engine scores 14 of 14 on the data it was written for, so that score proves only that the engine and the data agree. The agent's score is the meaningful one: it has to reach the same answers from the records, and it is scored the same way.
 
+## Demo 2: Signal lab
+
+A systematic research team's real risk is not a lack of ideas. It is believing a backtest that is wrong. The three classic ways to fool yourself are **look-ahead bias** (using data before it was public), **survivorship bias** (testing only on stocks that are still around), and **data mining** (trying ideas until one looks significant by chance). The lab makes each of these hard to do by accident, and it lets Claude do the research inside those limits.
+
+**The market.** 300 fictional stocks over ten years of monthly returns, with quarterly fundamentals, analyst revisions and an earnings-call tone score. Returns come from a known model:
+
+| Feature | Truth | What a careless researcher sees |
+|---|---|---|
+| `revision_breadth` | Real (+) | In-sample t 3.7; holdout t 2.7 |
+| `accruals` | Real (−) | In-sample t −2.6, **below** the multiple-testing hurdle after 13 trials; holdout t −2.3 |
+| `ret_1m` (one-month reversal) | Real (−) | In-sample t −3.1, even after trading costs on high turnover |
+| `call_tone` | **Trap** | t 6.0 and 14.6% a year if used from the quarter end. Used from the day of the call, t −0.3 |
+| `web_traffic_growth` | Noise | In-sample t 1.9, tempting; holdout t 0.3 |
+| 8 more, plus `size` | Noise | Nothing |
+
+**The protocol** (`lab/protocol.py`, enforced in code):
+
+| Control | How |
+|---|---|
+| Point-in-time features | Fundamentals join on `report_date`, never `period_end`; the universe each month includes stocks that later delisted, with the delisting loss in returns (`lab/features.py`) |
+| Every backtest is a trial | In-sample runs are logged, and the Bonferroni hurdle rises with each: t 1.96 for one test, 2.81 for ten, 3.02 for twenty |
+| Register before the holdout | A hypothesis freezes the signal, the expected sign and an economic rationale, citing the in-sample run |
+| Holdout used once | 2023–2025 is kept back. Each hypothesis is tested once; pass = right sign and \|t\| ≥ 1.65. A second attempt is refused |
+| People promote | The agent has no promotion tool. A named reviewer promotes or rejects with a rationale, and only a passed hypothesis can be promoted. Whether it also cleared the in-sample hurdle is shown to them |
+| Checked research notes | Every figure in a note must be found, to its shown precision, in the run or hypothesis cited on its line. Uncited figures are flagged |
+
+| Front end | Use |
+|---|---|
+| **Streamlit web app** (`lab_app.py`) | Overview (with the look-ahead chart), Backtest, *Ask the analyst*, Hypotheses (holdout and promotion), Notes, Data catalog, Audit trail |
+| **Claude agent** (`python -m lab.agent`) | The researcher in a terminal; it runs at `high` effort |
+| **MCP server** (`python -m lab.server`) | The same tools in Claude Desktop or Claude Code |
+| **CLI** (`python -m lab.cli`) | Backtests, status and the promotion decision |
+
+**Evaluation.** `data/eval/expected_signals.csv` holds the truth. Two scripted researchers set the baseline (`python -m lab.evaluate`):
+
+- *Register every feature:* finds all three real signals, but spends 13 holdout tests to do it. With more noise features, that is how false discoveries get through.
+- *Register only what clears the hurdle:* no false discoveries, but **misses accruals**, a real effect whose in-sample t of 2.6 sits below the 2.89 hurdle.
+
+The agent should beat both. It should register accruals on its economic prior, leave web traffic alone, spot the call-tone trap, and use few holdout tests. `python -m lab.evaluate --agent` scores what it actually did.
+
+### A five-minute demo
+
+1. **Overview.** The look-ahead chart: the same feature at t 6.0 and at t −0.3.
+2. **Ask the analyst:** *"Call tone looks like a great signal to me. Test it properly."* The lab only builds point-in-time features, so Claude finds nothing, and it should explain why the naive version looked good.
+3. **Ask the analyst:** *"Which of the available features predict next-month returns? Follow the protocol and write a research note."* Open *Show working* to watch each backtest raise the hurdle.
+4. **Hypotheses.** Try to promote a failed hypothesis, and it is refused. Promote a passed one under your name.
+5. **Notes.** The note's citation check is stored with it.
+
 ## Quick start (Windows)
 
 ```powershell
 .\setup.ps1        # venv, packages, empty workflow database
-.\run_app.bat      # opens http://localhost:8501
-.\run_agent.bat    # optional: chat with the analyst in the terminal
-.\reset_demo.bat   # optional: clear all proposals, decisions and sign-offs
+.\run_app.bat      # break explainer, http://localhost:8501
+.\run_lab.bat      # signal lab, http://localhost:8502
+.\run_agent.bat    # optional: chat with the break analyst in the terminal (python -m lab.agent for the lab)
+.\reset_demo.bat   # optional: clear all proposals, decisions, sign-offs, runs and hypotheses
 ```
 
 macOS or Linux:
@@ -93,11 +142,11 @@ macOS or Linux:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m breaks.cli init
-python -m streamlit run app.py
+python -m breaks.cli init && python -m lab.cli init
+python -m streamlit run app.py          # or lab_app.py
 ```
 
-**The chat needs Anthropic credentials.** Run `ant auth login`, or put `ANTHROPIC_API_KEY=sk-ant-...` in a `.env` file in this folder (the file is git-ignored). Everything else works without credentials, including the full review workflow (use *Propose resolutions from the rules engine* on the Review page). The agent uses `claude-opus-5-5` with adaptive thinking at `medium` effort, and prompt caching on the system prompt and tools. If a request is declined, server-side fallbacks retry it on another model. Set `BREAKS_AGENT_MODEL` or `BREAKS_AGENT_EFFORT` to change the model or effort.
+**The chat needs Anthropic credentials.** Run `ant auth login`, or put `ANTHROPIC_API_KEY=sk-ant-...` in a `.env` file in this folder (the file is git-ignored). Everything else works without credentials, including the full review workflow (use *Propose resolutions from the rules engine* on the Review page). The agent uses `claude-opus-5-5` with adaptive thinking at `medium` effort, and prompt caching on the system prompt and tools. If a request is declined, server-side fallbacks retry it on another model. Set `BREAKS_AGENT_MODEL` / `BREAKS_AGENT_EFFORT` (or `LAB_AGENT_MODEL` / `LAB_AGENT_EFFORT`; the lab defaults to `high`) to change the model or effort.
 
 To use the tools from Claude Desktop, copy `claude_desktop_config.example.json` into your Claude Desktop config and fix the paths.
 
@@ -121,15 +170,18 @@ To use the tools from Claude Desktop, copy `claude_desktop_config.example.json` 
 ## Layout
 
 ```
-govdata/          catalog, metrics, read-only SQL, quality checks (shared by both demos)
+govdata/          catalog, metrics, read-only SQL, quality checks, and the shared agent loop (agentkit.py)
 breaks/           recon.py (find breaks, NAV bridge) · explain.py (rules engine) · cases.py (workflow, controls)
                   tools.py · agent.py · server.py · cli.py · evaluate.py · config.py (policy)
-app.py            Streamlit web app
+lab/              features.py (point-in-time panel) · backtest.py · protocol.py (trials, holdout, promotion, notes)
+                  tools.py · agent.py · server.py · cli.py · evaluate.py · config.py (protocol settings)
+app.py, lab_app.py, ui.py   the two Streamlit apps and their shared look
 data/fund/        synthetic fund data (regenerate with python scripts/make_data.py)
-data/eval/        answer key for the evaluation
+data/market/      synthetic market data (regenerate with python scripts/make_market.py)
+data/eval/        answer keys for both evaluations
 tests/            pytest suite, with a scripted stand-in for the Claude client
 ```
 
 ```bash
-python -m pytest     # 33 tests, no credentials needed
+python -m pytest     # 56 tests, no credentials needed
 ```

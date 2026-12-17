@@ -1,7 +1,7 @@
 [project]
 name = "governed-investment-agents"
 version = "0.1.0"
-description = "Claude agents for investment operations on a governed data layer: a fund-ops break explainer with human review (synthetic data)"
+description = "Claude agents for investment operations and research on a governed data layer: a fund-ops break explainer and a signal research lab (synthetic data)"
 requires-python = ">=3.10"
 dependencies = ["mcp>=1.2", "anthropic>=0.80", "pandas>=2.0", "streamlit>=1.40"]
 
@@ -9,9 +9,12 @@ dependencies = ["mcp>=1.2", "anthropic>=0.80", "pandas>=2.0", "streamlit>=1.40"]
 breaks = "breaks.cli:main"
 breaks-server = "breaks.server:main"
 breaks-agent = "breaks.agent:main"
+lab = "lab.cli:main"
+lab-server = "lab.server:main"
+lab-agent = "lab.agent:main"
 
 [tool.setuptools]
-packages = ["govdata", "breaks"]
+packages = ["govdata", "breaks", "lab"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

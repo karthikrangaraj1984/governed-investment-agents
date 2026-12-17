@@ -5,4 +5,5 @@ if (-not (Test-Path .venv)) { python -m venv .venv }
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m breaks.cli init
-Write-Host "Done. Run .\run_app.bat to open the web app, or .\run_agent.bat to chat with the analyst in this window."
+.\.venv\Scripts\python.exe -m lab.cli init
+Write-Host "Done. Run .\run_app.bat (break explainer) or .\run_lab.bat (signal lab), or .\run_agent.bat to chat with the analyst in this window."
