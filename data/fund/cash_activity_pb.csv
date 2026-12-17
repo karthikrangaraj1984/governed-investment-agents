@@ -1,0 +1,5 @@
+pb_entry_id,value_date,currency,activity_type,amount,security_id,description
+HPC-9101,2026-12-15,USD,INTEREST,21792.65,,Credit interest on USD balance
+HPC-9102,2026-12-15,GBP,TRADE_SETTLEMENT,-2104550.0,,Settlement of 12-12 purchase
+HPC-9103,2026-12-15,EUR,DIVIDEND,374548.78,EQ017,"SOLR final dividend, net"
+HPC-9104,2026-12-15,USD,STOCK_LOAN_FEE,-77498.25,,"Stock borrow fees, November"

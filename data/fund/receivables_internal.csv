@@ -1,0 +1,2 @@
+receivable_id,as_of,account,receivable_type,security_id,currency,amount_local,fx_rate,amount_base,recognised_on,expected_settlement
+REC-311,2026-12-15,NBMS-01,DIVIDEND,EQ017,EUR,374548.78,1.0842,406085.79,2026-12-10,2026-12-15

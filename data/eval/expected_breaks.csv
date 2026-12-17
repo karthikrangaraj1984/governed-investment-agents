@@ -1,0 +1,15 @@
+break_key,expected_cause,expected_side,needs_review,note
+POSITION:EQ001,TIMING_LATE_BOOKING,pb,no,"Buy of 50,000 booked at 18:42, after the 17:00 prime broker cut-off; clears tomorrow"
+POSITION:EQ002,CORPORATE_ACTION_NOT_APPLIED,pb,no,3-for-1 split effective today applied internally but not by the prime broker; market value agrees
+POSITION:EQ003,STALE_PRICE,pb,yes,Prime broker carried yesterday's close; material to NAV
+POSITION:BD002,PRICE_SOURCE_DIFFERENCE,both,no,Prime broker's evaluated price is 0.10 lower than VendorA; immaterial
+POSITION:EQ026,FX_RATE_DIFFERENCE,pb,no,Prime broker used USDJPY 151.20 vs WM/R 4pm 150.35
+POSITION:EQ028,FX_RATE_DIFFERENCE,pb,no,Prime broker used USDJPY 151.20 vs WM/R 4pm 150.35
+POSITION:EQ030,FX_RATE_DIFFERENCE,pb,no,Prime broker used USDJPY 151.20 vs WM/R 4pm 150.35
+POSITION:EQ004,MISSING_INTERNAL_TRADE,internal,yes,"Sell of 12,000 on the prime broker statement with no internal booking"
+POSITION:EQ005,BOOKING_ERROR_QUANTITY,internal,yes,"Booked 100,000 against an executed 10,000 on the same order (extra zero)"
+POSITION:EQ006,UNEXPLAINED,unknown,yes,"1,375 share difference with no trade, corporate action or transfer to explain it"
+POSITION:BD003,ACCRUED_INTEREST_METHOD,pb,no,Prime broker accrued on ACT/360; the bond is 30/360
+CASH:EUR,DIVIDEND_NOT_BOOKED,internal,yes,"SOLR dividend paid today by the prime broker, still a receivable in our books"
+CASH:USD,FEE_NOT_BOOKED,internal,yes,"November stock borrow fee charged by the prime broker, not yet booked or accrued"
+CASH:JPY,FX_RATE_DIFFERENCE,pb,no,Yen cash valued at the prime broker's USDJPY 151.20; local balance agrees

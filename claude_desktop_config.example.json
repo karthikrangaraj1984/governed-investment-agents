@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "break-explainer": {
+      "command": "C:\\path\\to\\governed-investment-agents\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "breaks.server"],
+      "cwd": "C:\\path\\to\\governed-investment-agents"
+    }
+  }
+}

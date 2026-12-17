@@ -1,0 +1,3 @@
+entry_id,value_date,currency,activity_type,amount,security_id,description
+GL-101,2026-12-15,USD,INTEREST,21792.65,,Credit interest on USD balance
+GL-102,2026-12-15,GBP,TRADE_SETTLEMENT,-2104550.0,,Settlement of 12-12 purchase
