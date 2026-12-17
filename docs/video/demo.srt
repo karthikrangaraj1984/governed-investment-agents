@@ -1,0 +1,251 @@
+1
+00:00:00,150 --> 00:00:02,913
+These are two Claude agents for an investment firm:
+
+2
+00:00:03,238 --> 00:00:06,187
+one for fund operations, one for quant research.
+
+3
+00:00:06,791 --> 00:00:09,020
+Both read data through one governed layer,
+
+4
+00:00:09,136 --> 00:00:11,446
+and both are built so the agent proposes and a
+
+5
+00:00:11,505 --> 00:00:13,200
+person decides.
+
+6
+00:00:14,040 --> 00:00:15,654
+First, the break explainer.
+
+7
+00:00:16,165 --> 00:00:19,520
+Every morning, operations compares the fund's books with the prime
+
+8
+00:00:19,543 --> 00:00:20,530
+broker's statement.
+
+9
+00:00:21,041 --> 00:00:22,713
+Today there are fourteen breaks.
+
+10
+00:00:23,316 --> 00:00:26,404
+A rules engine explains thirteen, six need a person,
+
+11
+00:00:26,613 --> 00:00:29,191
+and NAV sign-off is blocked until they are resolved.
+
+12
+00:00:29,887 --> 00:00:32,325
+The largest break is thirty-one million dollars,
+
+13
+00:00:32,500 --> 00:00:34,404
+but break value is not NAV error,
+
+14
+00:00:34,473 --> 00:00:36,470
+and the app says so.
+
+15
+00:00:37,310 --> 00:00:39,435
+Each explanation names its evidence.
+
+16
+00:00:39,818 --> 00:00:41,838
+Here quantity and price both differ,
+
+17
+00:00:41,954 --> 00:00:45,785
+but corporate action C A nine-oh-one is a three-for-one split,
+
+18
+00:00:45,901 --> 00:00:48,804
+our books applied it, and market values agree.
+
+19
+00:00:49,245 --> 00:00:50,963
+Nothing to fix on our side.
+
+20
+00:00:51,800 --> 00:00:53,959
+The agent never reads raw files.
+
+21
+00:00:54,470 --> 00:00:56,363
+It goes through a governed catalog:
+
+22
+00:00:57,059 --> 00:01:00,264
+every dataset has an owner, a source system and column
+
+23
+00:01:00,299 --> 00:01:05,070
+definitions, metrics like NAV and materiality have one definition,
+
+24
+00:01:05,244 --> 00:01:09,168
+SQL is read-only, and every result carries its lineage.
+
+25
+00:01:10,000 --> 00:01:11,695
+Proposals land in review.
+
+26
+00:01:11,846 --> 00:01:14,261
+Controls live in code, not in prompts.
+
+27
+00:01:14,644 --> 00:01:16,502
+The agent has no approval tool.
+
+28
+00:01:16,827 --> 00:01:19,799
+Adjustments over a quarter of a million dollars need two
+
+29
+00:01:19,880 --> 00:01:23,224
+different approvers, so a second approval under the same name
+
+30
+00:01:23,271 --> 00:01:24,060
+is refused.
+
+31
+00:01:24,269 --> 00:01:27,160
+And a break nobody can explain cannot be accepted,
+
+32
+00:01:27,311 --> 00:01:28,901
+only escalated.
+
+33
+00:01:29,740 --> 00:01:32,828
+Every proposal and decision lands in the audit trail,
+
+34
+00:01:32,979 --> 00:01:36,636
+marked as agent or person, and NAV sign-off stays blocked
+
+35
+00:01:36,845 --> 00:01:39,817
+until every break has an accepted resolution.
+
+36
+00:01:40,650 --> 00:01:42,659
+The second demo is a signal lab.
+
+37
+00:01:42,984 --> 00:01:46,281
+In quant research, the danger is believing a backtest that
+
+38
+00:01:46,327 --> 00:01:46,966
+is wrong.
+
+39
+00:01:47,407 --> 00:01:51,099
+Here, earnings-call tone looks like a t-stat of six if
+
+40
+00:01:51,145 --> 00:01:52,817
+you use it from the quarter end.
+
+41
+00:01:53,514 --> 00:01:56,126
+Used from the day the call happened, it is nothing.
+
+42
+00:01:56,370 --> 00:01:58,762
+The lab only builds point-in-time data,
+
+43
+00:01:58,878 --> 00:02:01,362
+and keeps stocks that later delisted.
+
+44
+00:02:02,190 --> 00:02:04,326
+Every backtest counts as a trial,
+
+45
+00:02:04,373 --> 00:02:07,182
+and the multiple-testing hurdle rises with each one.
+
+46
+00:02:07,507 --> 00:02:09,133
+Analyst revisions clear it.
+
+47
+00:02:09,574 --> 00:02:12,372
+Web traffic growth shows a t of one point nine,
+
+48
+00:02:12,616 --> 00:02:15,472
+which looks tempting, but it is below the bar.
+
+49
+00:02:16,310 --> 00:02:18,702
+Before an idea sees the holdout years,
+
+50
+00:02:18,876 --> 00:02:21,976
+it is registered with its expected sign and an economic
+
+51
+00:02:22,057 --> 00:02:24,216
+reason, and it is tested once.
+
+52
+00:02:24,658 --> 00:02:25,749
+Revisions pass.
+
+53
+00:02:25,923 --> 00:02:29,255
+Web traffic fails, and trying to promote it is refused.
+
+54
+00:02:29,696 --> 00:02:32,564
+Only a named reviewer can promote a signal.
+
+55
+00:02:33,410 --> 00:02:36,092
+Claude works through the same tools, in the app,
+
+56
+00:02:36,115 --> 00:02:38,902
+in a terminal, or in Claude Desktop through an M
+
+57
+00:02:38,971 --> 00:02:40,121
+C P server.
+
+58
+00:02:40,631 --> 00:02:44,045
+Its research notes are checked: every figure must match the
+
+59
+00:02:44,114 --> 00:02:45,809
+run it cites.
+
+60
+00:02:46,640 --> 00:02:49,125
+All of the data is synthetic and built from a
+
+61
+00:02:49,183 --> 00:02:52,039
+known model, so each agent can be scored against the
+
+62
+00:02:52,085 --> 00:02:52,631
+truth.
+
+63
+00:02:53,072 --> 00:02:56,392
+The code, tests and evaluations are on GitHub.

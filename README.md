@@ -7,6 +7,12 @@ Claude agents for investment operations and research, built on one **governed da
 | **1. Fund operations break explainer** (`breaks/`) | Ready | Reconciles a fund's books against its prime broker's statement, explains each break with evidence, routes the ones that need a person, and gates NAV sign-off |
 | **2. Signal lab** (`lab/`) | Ready | Tests whether features predict stock returns under a research protocol that guards against look-ahead bias, survivorship bias and data mining. Claude does the research and writes a note whose every figure is checked |
 
+## Watch the demo
+
+[![Three-minute narrated walkthrough of both demos](docs/video/poster.jpg)](docs/video/demo.mp4)
+
+A three-minute narrated walkthrough of both demos: [demo.mp4](docs/video/demo.mp4) (captions: [demo.srt](docs/video/demo.srt)). It was filmed from the running apps and voiced with ElevenLabs by the pipeline in `docs/video/`.
+
 > **All data is synthetic.** The fund (Northbeam Multi-Strategy Fund LP), its prime broker (Harbor Prime), the 300 stocks in the lab and every security, price, trade and rate were invented for these demos. They refer to no real company or account. Synthetic data is deliberate: each one is built from a known model, so the evaluation can check the agent against the truth.
 
 ## Demo 1: Fund operations break explainer
